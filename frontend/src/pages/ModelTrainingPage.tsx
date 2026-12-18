@@ -155,7 +155,7 @@ export const ModelTrainingPage: React.FC = () => {
     setGlobalError(null);
     setExplanation(null);
     try {
-      const { runId } = await mlApi.startTrain({
+      const { runId, status } = await mlApi.startTrain({
         experimentName: config.experimentName.trim(),
         modelName: config.modelName,
         trainPct: config.trainPct,
@@ -167,7 +167,11 @@ export const ModelTrainingPage: React.FC = () => {
       });
       const initial = await mlApi.getRun(runId);
       setActiveRun(initial);
-      pollRun(runId);
+      if (status === 'completed' || status === 'failed' || status === 'cancelled') {
+        await refreshData();
+      } else {
+        pollRun(runId);
+      }
     } catch (e) {
       setGlobalError(e instanceof Error ? e.message : 'Failed to start training.');
     }

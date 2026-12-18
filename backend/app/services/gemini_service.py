@@ -10,7 +10,7 @@ import os
 from typing import Any
 import httpx
 
-DEFAULT_GEMINI_MODEL = "gemini-2.0-flash"
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 
 
 def get_gemini_status() -> dict[str, Any]:

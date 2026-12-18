@@ -118,16 +118,16 @@ export const GeneticAnalysisPage: React.FC = () => {
           setAiStatus({
             checked: true,
             configured: Boolean(d.configured),
-            model: d.model || 'gemini-2.0-flash',
+            model: d.model || 'gemini-3.5-flash-lite',
             provider: d.configured ? 'gemini' : 'local_fallback',
           });
         } else if (active) {
-          setAiStatus({ checked: true, configured: false, model: 'gemini-2.0-flash', provider: 'local_fallback' });
+          setAiStatus({ checked: true, configured: false, model: 'gemini-3.5-flash-lite', provider: 'local_fallback' });
         }
       })
       .catch(() => {
         if (active) {
-          setAiStatus({ checked: true, configured: false, model: 'gemini-2.0-flash', provider: 'local_fallback' });
+          setAiStatus({ checked: true, configured: false, model: 'gemini-3.5-flash-lite', provider: 'local_fallback' });
         }
       });
     return () => {

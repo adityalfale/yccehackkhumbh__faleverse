@@ -22,6 +22,7 @@ from app.services.ml_engine import (
     run_validation_tests,
     sanitize_params,
     start_training_async,
+    start_training_sync,
 )
 
 router = APIRouter(prefix="/api/ml", tags=["ml-training"])
@@ -91,6 +92,11 @@ def ml_start_train(req: TrainRequest):
         "params": clean_params,
         "is_verification_run": False,
     }
+    if os.getenv("VERCEL"):
+        # Vercel serverless freezes background threads after HTTP return; run synchronously inside request
+        result = start_training_sync(config)
+        return {"runId": result["runId"], "status": result["status"]}
+
     run_id = start_training_async(config)
     return {"runId": run_id, "status": "preparing"}
 

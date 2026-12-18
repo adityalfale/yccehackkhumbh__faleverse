@@ -150,7 +150,7 @@ export const useGeneticStore = create<GeneticStoreState>((set) => ({
         : [...s.selectedFileIds, id],
     })),
 
-  aiStatus: { checked: false, configured: false, model: 'gemini-2.0-flash', provider: 'local_fallback' },
+  aiStatus: { checked: false, configured: false, model: 'gemini-3.5-flash-lite', provider: 'local_fallback' },
   setAiStatus: (aiStatus) => set({ aiStatus }),
 
   analysisStatus: 'idle',

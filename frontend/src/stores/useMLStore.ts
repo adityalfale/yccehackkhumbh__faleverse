@@ -74,7 +74,7 @@ export const useMLStore = create<MLStoreState>((set) => ({
   setOverview: (overview) => set({ overview }),
 
   geminiConfigured: false,
-  geminiModel: 'gemini-2.0-flash',
+  geminiModel: 'gemini-3.5-flash-lite',
   setGeminiInfo: (geminiConfigured, geminiModel) => set({ geminiConfigured, geminiModel }),
 
   runs: [],
