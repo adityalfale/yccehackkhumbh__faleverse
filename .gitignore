@@ -1,0 +1,22 @@
+# Dependencies & build outputs
+node_modules/
+frontend/node_modules/
+frontend/dist/
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# Local database & environment secrets
+*.db
+.env
+.env.local
+.env.*.local
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
+.pytest_cache/
+.vite/
