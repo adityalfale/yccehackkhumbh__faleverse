@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { FastaQualityReport } from '../services/fastaQualityApi';
 
 export interface GeneticSummaryMetrics {
   selectedFileCount: number;
@@ -69,6 +70,7 @@ export interface GeneticAnalysisRun {
   }[];
   summary: GeneticSummaryMetrics;
   insights: GeneticInsightsData;
+  fastaQuality?: FastaQualityReport | null;
 }
 
 export type GeneticAnalysisStatus = 'idle' | 'processing' | 'completed' | 'error';

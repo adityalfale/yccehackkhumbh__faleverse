@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -8,8 +8,14 @@ import {
   RefreshCw,
   SlidersHorizontal,
   X,
+  AlertCircle,
 } from 'lucide-react';
 import { DemoRecord, UploadedFileItem } from '../../types';
+import {
+  FastaQualityReport,
+  runBackendFastaQualityAnalysis,
+} from '../../services/fastaQualityApi';
+import { FastaQualityPanel } from './FastaQualityPanel';
 import {
   AnalysisFilterState,
   DatasetInsightItem,
@@ -45,6 +51,43 @@ export const DatasetOverviewTab: React.FC<DatasetOverviewTabProps> = ({
   const [filters, setFilters] = useState<AnalysisFilterState>(INITIAL_ANALYSIS_FILTERS);
   const [showFiltersBar, setShowFiltersBar] = useState(false);
   const [refreshTick, setRefreshTick] = useState(0);
+  const [fastaReport, setFastaReport] = useState<FastaQualityReport | null>(null);
+  const [fastaError, setFastaError] = useState<string | null>(null);
+
+  const fastaFilesWithText = useMemo(
+    () =>
+      files
+        .filter((f) => f.type === 'fasta' && typeof f.rawText === 'string')
+        .map((f) => ({ name: f.name, content: f.rawText as string, size_bytes: f.size })),
+    [files],
+  );
+
+  useEffect(() => {
+    let active = true;
+    if (fastaFilesWithText.length === 0) {
+      setFastaReport(null);
+      setFastaError(null);
+      return undefined;
+    }
+    setFastaError(null);
+    runBackendFastaQualityAnalysis(fastaFilesWithText)
+      .then((res) => {
+        if (active) setFastaReport(res);
+      })
+      .catch((err) => {
+        if (active) {
+          setFastaReport(null);
+          setFastaError(
+            err instanceof Error
+              ? err.message
+              : 'Backend FASTA quality engine is unreachable.',
+          );
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [fastaFilesWithText, refreshTick]);
 
   const patchFilters = (patch: Partial<AnalysisFilterState>) => {
     setFilters((prev) => ({ ...prev, ...patch }));
@@ -312,7 +355,21 @@ export const DatasetOverviewTab: React.FC<DatasetOverviewTabProps> = ({
         </div>
       </div>
 
-      {/* ROW 5: Full-Width Record Explorer Table */}
+      {/* ROW 5: Real Backend FASTA Dataset Quality Analysis (when FASTA files uploaded) */}
+      {fastaReport && (
+        <FastaQualityPanel
+          report={fastaReport}
+          title="Uploaded FASTA Quality Analysis (Biopython · Pandas · NumPy)"
+        />
+      )}
+      {fastaError && fastaFilesWithText.length > 0 && (
+        <div className="rounded-lg border border-[#ECC2C2] bg-[#FBECEC] px-4 py-3 text-xs text-[#8E2A2A] flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{fastaError} — Start the FastAPI backend to compute real FASTA statistics.</span>
+        </div>
+      )}
+
+      {/* ROW 6: Full-Width Record Explorer Table */}
       <RecordExplorer
         allRecords={allRecords}
         filteredRecords={filteredRecords}

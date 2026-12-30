@@ -52,6 +52,7 @@ export interface UploadedFileItem {
   invalidRowCount: number;
   isSample: boolean;
   previewText: string;
+  rawText?: string;
   records: DemoRecord[];
   uploadedAt: string;
 }

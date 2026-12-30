@@ -13,27 +13,32 @@ BioScope is a mobile-first, medically credible scientific research and immersive
 bioscope/
 ├── frontend/                  # React + TypeScript + Vite + Tailwind + Three.js/R3F
 │   ├── src/
-│   │   ├── components/        # Layout shell, MCP assistant, SVG maps
+│   │   ├── components/        # Layout shell, MCP assistant, SVG maps, ProteinStructureViewer
 │   │   ├── data/              # Verified WHO facts, outbreaks, glossary, synthetic sample data
-│   │   ├── pages/             # Landing, Dashboard, Upload, Analysis, Explorer, Reports
-│   │   ├── services/          # FastAPI & read-only MCP client with local fallbacks
-│   │   ├── stores/            # Zustand state (app, VR/calibration/remote, dataset)
+│   │   ├── pages/             # Landing, Dashboard, Upload, Analysis, Genetic, ML Lab, Explorer, Reports
+│   │   ├── services/          # FastAPI, ML, structure & read-only MCP clients with local fallbacks
+│   │   ├── stores/            # Zustand state (app, VR/calibration/remote, dataset, genetic, ML)
 │   │   ├── three/             # AssetManager, textures, anatomy, brain, lungs, 360° micro
 │   │   ├── vr/                # StereoRenderer, Gyroscope, Gamepad/BT, Gaze, Diagnostics
 │   │   ├── types/             # Strict TypeScript domain interfaces
-│   │   └── utils/             # Untrusted JSON/CSV/FASTA client validator
-│   └── public/models/         # Drop-in folders for licensed CC-BY / CC-BY-SA GLB assets
-├── backend/                   # Python + FastAPI + Pydantic + SQLite + ReportLab + MCP
+│   │   └── utils/             # Untrusted JSON/CSV/FASTA & PDB validators
+│   └── public/
+│       ├── models/            # Drop-in folders for licensed CC-BY / CC-BY-SA GLB assets
+│       └── structures/        # Demonstration RCSB PDB files (ubiquitin.pdb — 1UBQ)
+├── backend/                   # Python + FastAPI + Pydantic + SQLite + Scikit-learn + ReportLab
+│   ├── data/structures/       # Allowlisted RCSB PDB files served via /api/structures/*
 │   └── app/
 │       ├── main.py
 │       ├── database.py
 │       ├── mcp/server.py
 │       ├── reports/pdf_generator.py
+│       ├── routes/            # genetic_analysis.py, ml_training.py, structures.py
 │       ├── schemas/models.py
-│       ├── services/evaluation.py
+│       ├── services/          # evaluation, gemini, ml_engine, protein_structure
 │       └── validators/upload_validator.py
 ├── tests/test_backend.py      # Automated FastAPI & security validation tests
 ├── ASSET_ATTRIBUTION.md       # Open anatomical asset licenses & drop-in paths
+├── PROTEIN_STRUCTURE_INTEGRATION.md # 3Dmol.js PDB viewer architecture & testing guide
 └── .env.example
 ```
 

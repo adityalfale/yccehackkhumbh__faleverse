@@ -523,6 +523,7 @@ export async function validateAndParseFile(
     invalidRowCount,
     isSample: false,
     previewText,
+    rawText: text,
     records,
     uploadedAt: now,
   };

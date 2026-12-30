@@ -41,6 +41,12 @@ import { EvidenceStatusPanel } from '../components/genetic/EvidenceStatusPanel';
 import { ValidationPerformanceSection } from '../components/genetic/ValidationPerformanceSection';
 import { SoftwareTestCases } from '../components/genetic/SoftwareTestCases';
 import { MarkdownReportPreview } from '../components/genetic/MarkdownReportPreview';
+import { ProteinStructureExplorer } from '../components/protein/ProteinStructureExplorer';
+import { FastaQualityPanel } from '../components/analysis/FastaQualityPanel';
+import {
+  FastaQualityReport,
+  runBackendFastaQualityAnalysis,
+} from '../services/fastaQualityApi';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api';
 
@@ -62,6 +68,7 @@ const SECTION_LINKS = [
   { id: 'ga-evidence', label: 'Evidence' },
   { id: 'ga-testing', label: 'Testing' },
   { id: 'ga-reports', label: 'Reports' },
+  { id: 'ga-protein-explorer', label: 'Protein 3D' },
 ];
 
 export const GeneticAnalysisPage: React.FC = () => {
@@ -141,10 +148,7 @@ export const GeneticAnalysisPage: React.FC = () => {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [selectionError, setSelectionError] = useState<string | null>(null);
 
-  const pendingRunRef = useRef<GeneticAnalysisRun | null>(null);
   const runTokenRef = useRef(0);
-  const timerRef = useRef<number | null>(null);
-  const readyRef = useRef(false);
   const processingRef = useRef<HTMLDivElement>(null);
   const resultsStartRef = useRef<HTMLDivElement>(null);
 
@@ -155,7 +159,6 @@ export const GeneticAnalysisPage: React.FC = () => {
   useEffect(() => {
     return () => {
       runTokenRef.current += 1;
-      if (timerRef.current) window.clearTimeout(timerRef.current);
     };
   }, []);
 
@@ -172,22 +175,16 @@ export const GeneticAnalysisPage: React.FC = () => {
     [selectedFiles],
   );
 
-  const finalizeAnalysis = (token?: number) => {
-    if (token !== undefined && token !== runTokenRef.current) return;
-    if (timerRef.current) {
-      window.clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-    if (pendingRunRef.current) {
-      setCurrentRun(pendingRunRef.current);
-      pendingRunRef.current = null;
-    }
+  const finalizeAnalysis = (run: GeneticAnalysisRun, token: number) => {
+    if (token !== runTokenRef.current) return;
+    setCurrentRun(run);
+    setBackendReady(true);
     setAnalysisStatus('completed');
     setErrorMessage(null);
     setStatusMessage('Analysis Complete');
     window.setTimeout(() => {
       resultsStartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 120);
+    }, 80);
   };
 
   const fetchSanitizedInsights = async (
@@ -231,33 +228,18 @@ export const GeneticAnalysisPage: React.FC = () => {
     const capturedIds = capturedFiles.map((f) => f.id);
     const token = ++runTokenRef.current;
 
-    if (timerRef.current) {
-      window.clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-
     setSelectionError(null);
     setErrorMessage(null);
-    readyRef.current = false;
-    pendingRunRef.current = null;
     setBackendReady(false);
     setAnalysisStatus('processing');
 
     window.setTimeout(() => {
       processingRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 80);
-
-    let minPresentationElapsed = false;
-    timerRef.current = window.setTimeout(() => {
-      minPresentationElapsed = true;
-      if (readyRef.current && token === runTokenRef.current) {
-        finalizeAnalysis(token);
-      }
-    }, 10000);
+    }, 40);
 
     try {
-      setStatusMessage('Reading dataset metadata');
-      const summary = buildGeneticSummary(capturedFiles);
+      setStatusMessage('Computing aggregate dataset statistics');
+      const baseSummary = buildGeneticSummary(capturedFiles);
       const filesMeta = capturedFiles.map((f) => ({
         id: f.id,
         name: f.name,
@@ -266,6 +248,37 @@ export const GeneticAnalysisPage: React.FC = () => {
         recordCount: f.recordCount,
         validationStatus: f.validationStatus,
       }));
+
+      // Run genuine Biopython + Pandas + NumPy FASTA quality engine whenever FASTA files are selected
+      let fastaQuality: FastaQualityReport | null = null;
+      const fastaPayloads = capturedFiles
+        .filter((f) => f.type === 'fasta' && typeof f.rawText === 'string')
+        .map((f) => ({
+          name: f.name,
+          content: f.rawText as string,
+          size_bytes: f.size,
+        }));
+
+      let summary = baseSummary;
+      if (fastaPayloads.length > 0) {
+        setStatusMessage('Parsing FASTA records via Biopython, Pandas & NumPy');
+        fastaQuality = await runBackendFastaQualityAnalysis(fastaPayloads);
+        if (token !== runTokenRef.current) return;
+
+        // If selection is FASTA-only, drive summary counts directly from genuine backend engine
+        if (fastaPayloads.length === capturedFiles.length) {
+          const agg = fastaQuality.aggregate;
+          summary = {
+            ...baseSummary,
+            totalRecords: agg.totalRecords,
+            validRecords: agg.validRecords,
+            missingRecords: agg.missingIdRecords,
+            invalidRecords: agg.invalidRecords,
+            duplicateRecords: agg.duplicateIdRecords,
+            completenessPercent: agg.completenessPct,
+          };
+        }
+      }
 
       setStatusMessage('Running automated software validation checks');
       const updated = await Promise.all(
@@ -283,44 +296,30 @@ export const GeneticAnalysisPage: React.FC = () => {
       const { analysisId, insights } = await fetchSanitizedInsights(summary, filesMeta);
       if (token !== runTokenRef.current) return;
 
-      pendingRunRef.current = {
+      const completedRun: GeneticAnalysisRun = {
         analysisId,
         generatedAt: new Date().toISOString(),
         selectedFileIds: capturedIds,
         selectedFilesMeta: filesMeta,
         summary,
         insights,
+        fastaQuality,
       };
-      readyRef.current = true;
-      setBackendReady(true);
-
-      if (minPresentationElapsed) {
-        finalizeAnalysis(token);
-      } else {
-        setStatusMessage('Preparing interactive molecular illustrations');
-      }
+      finalizeAnalysis(completedRun, token);
     } catch (e) {
       if (token !== runTokenRef.current) return;
-      if (timerRef.current) {
-        window.clearTimeout(timerRef.current);
-        timerRef.current = null;
-      }
-      pendingRunRef.current = null;
-      readyRef.current = false;
       setBackendReady(false);
-      setErrorMessage(e instanceof Error ? e.message : 'An unexpected error occurred during analysis.');
+      setErrorMessage(
+        e instanceof Error
+          ? e.message
+          : 'An unexpected error occurred during backend dataset analysis.',
+      );
       setAnalysisStatus('error');
     }
   };
 
   const handleCancel = () => {
     runTokenRef.current += 1;
-    if (timerRef.current) {
-      window.clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-    pendingRunRef.current = null;
-    readyRef.current = false;
     setBackendReady(false);
     resetWorkflowToIdle();
     setStatusMessage('Analysis cancelled');
@@ -328,12 +327,6 @@ export const GeneticAnalysisPage: React.FC = () => {
 
   const handleChangeDataset = () => {
     runTokenRef.current += 1;
-    if (timerRef.current) {
-      window.clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-    pendingRunRef.current = null;
-    readyRef.current = false;
     setBackendReady(false);
     setSelectionError(null);
     resetWorkflowToIdle();
@@ -625,9 +618,9 @@ export const GeneticAnalysisPage: React.FC = () => {
           <DNAProcessingPanel
             isProcessing
             isComplete={false}
-            canSkip={backendReady}
+            canSkip={false}
             statusMessage={statusMessage}
-            onSkip={() => finalizeAnalysis(runTokenRef.current)}
+            onSkip={() => undefined}
             onCancel={handleCancel}
           />
         </div>
@@ -676,6 +669,17 @@ export const GeneticAnalysisPage: React.FC = () => {
       {/* COMPLETED STATE: ALL EXISTING ANALYSIS & EDUCATIONAL SECTIONS */}
       {isCompleted && currentRun && (
         <div ref={resultsStartRef} className="space-y-6 scroll-mt-20">
+          {/* 00. REAL BACKEND FASTA DATASET QUALITY ANALYSIS (when FASTA files were analyzed) */}
+          {currentRun.fastaQuality && (
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35, ease: REVEAL_EASE }}
+            >
+              <FastaQualityPanel report={currentRun.fastaQuality} />
+            </motion.div>
+          )}
+
           {/* 01. FOUR SCIENTIFIC EDUCATIONAL CARDS */}
           <motion.div
             initial={{ opacity: 0, y: 16 }}
@@ -828,6 +832,9 @@ export const GeneticAnalysisPage: React.FC = () => {
           </motion.div>
         </div>
       )}
+
+      {/* EXPERIMENTAL PROTEIN STRUCTURE EXPLORER (Independent of Synthetic Workflow) */}
+      <ProteinStructureExplorer />
 
       {/* History Drawer */}
       {historyOpen && (

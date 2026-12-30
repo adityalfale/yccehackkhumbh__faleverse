@@ -18,6 +18,7 @@ from app.services.evaluation import compute_synthetic_demo_evaluation
 from app.reports.pdf_generator import generate_pdf_report
 from app.routes.genetic_analysis import router as genetic_router
 from app.routes.ml_training import router as ml_router
+from app.routes.structures import router as structures_router
 
 
 @asynccontextmanager
@@ -37,6 +38,7 @@ app = FastAPI(
 )
 app.include_router(genetic_router)
 app.include_router(ml_router)
+app.include_router(structures_router)
 
 origins_env = os.getenv(
     "BIOSCOPE_ALLOWED_ORIGINS",

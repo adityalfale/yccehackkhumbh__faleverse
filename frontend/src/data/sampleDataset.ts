@@ -239,6 +239,7 @@ export function buildSampleFiles(): UploadedFileItem[] {
       invalidRowCount: 0,
       isSample: true,
       previewText: SAMPLE_FASTA_TEXT,
+      rawText: SAMPLE_FASTA_TEXT,
       records: SAMPLE_FASTA_RECORDS,
       uploadedAt: now,
     },
